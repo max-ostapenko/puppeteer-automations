@@ -10,6 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
     /* ==========================================================================
@@ -903,6 +905,432 @@
       text-align: right;
     }
 
+    /* ==========================================================================
+       MAP VIEW (M3 Surface Container + Split Route Inspector)
+       ========================================================================== */
+    .m3-map-card {
+      background-color: var(--md-sys-color-surface-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: var(--md-sys-shape-corner-medium);
+      box-shadow: var(--md-sys-elevation-1);
+      overflow: hidden;
+      margin-bottom: 32px;
+    }
+
+    .map-toolbar {
+      background-color: var(--md-sys-color-surface-container-low);
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .map-toolbar-left,
+    .map-toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .map-summary-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--md-sys-color-on-surface);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .map-unmapped-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: var(--md-sys-shape-corner-full);
+      background-color: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    .map-focus-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 12px;
+      border-radius: var(--md-sys-shape-corner-full);
+      background-color: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .map-focus-clear {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: var(--md-sys-shape-corner-full);
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .map-focus-clear:hover {
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .map-legend {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--md-sys-color-on-surface-variant);
+    }
+
+    .map-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .map-legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: var(--md-sys-shape-corner-full);
+      flex-shrink: 0;
+    }
+
+    .map-action-btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--md-sys-shape-corner-full);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      background-color: var(--md-sys-color-surface-container);
+      color: var(--md-sys-color-on-surface);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color var(--md-sys-motion-duration-short),
+                  background-color var(--md-sys-motion-duration-short),
+                  color var(--md-sys-motion-duration-short);
+    }
+
+    .map-action-btn:hover {
+      background-color: var(--md-sys-color-surface-container-high);
+      border-color: var(--md-sys-color-primary);
+      color: var(--md-sys-color-primary);
+    }
+
+    .map-color-select {
+      height: 36px;
+      padding: 0 32px 0 12px;
+      font-size: 12px;
+      border-radius: var(--md-sys-shape-corner-full);
+    }
+
+    .map-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 380px;
+      height: clamp(540px, 68vh, 760px);
+    }
+
+    .map-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 400px;
+      background-color: var(--md-sys-color-surface-container-lowest);
+    }
+
+    #routeMap {
+      width: 100%;
+      height: 100%;
+      background-color: var(--md-sys-color-surface-container-lowest);
+      z-index: 1;
+    }
+
+    .map-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 24px;
+      text-align: center;
+      color: var(--md-sys-color-on-surface-variant);
+      background-color: var(--md-sys-color-surface-container-lowest);
+      z-index: 5;
+    }
+
+    .map-inspector {
+      border-left: 1px solid var(--md-sys-color-outline-variant);
+      background-color: var(--md-sys-color-surface-container-low);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .map-inspector-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      background-color: var(--md-sys-color-surface-container);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .map-inspector-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .map-inspector-title {
+      font-family: var(--md-sys-typescale-font-brand);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--md-sys-color-on-surface);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.3;
+    }
+
+    .map-inspector-sub {
+      font-size: 12px;
+      color: var(--md-sys-color-on-surface-variant);
+    }
+
+    .map-dir-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .map-dir-pill {
+      padding: 5px 11px;
+      border-radius: var(--md-sys-shape-corner-full);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      background-color: var(--md-sys-color-surface-container-low);
+      color: var(--md-sys-color-on-surface-variant);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--md-sys-motion-duration-short);
+    }
+
+    .map-dir-pill:hover {
+      background-color: var(--md-sys-color-surface-container-high);
+      color: var(--md-sys-color-on-surface);
+    }
+
+    .map-dir-pill.active {
+      background-color: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      border-color: var(--md-sys-color-primary);
+    }
+
+    .map-inspector-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .map-route-item {
+      width: 100%;
+      text-align: left;
+      background-color: var(--md-sys-color-surface-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: var(--md-sys-shape-corner-medium);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      color: inherit;
+      font-family: inherit;
+      transition: border-color var(--md-sys-motion-duration-short),
+                  background-color var(--md-sys-motion-duration-short),
+                  transform var(--md-sys-motion-duration-short);
+    }
+
+    .map-route-item:hover {
+      background-color: var(--md-sys-color-surface-container-high);
+      border-color: var(--md-sys-color-primary);
+    }
+
+    .map-route-item.active {
+      border-color: var(--md-sys-color-primary);
+      background-color: var(--md-sys-color-surface-container-high);
+      box-shadow: 0 0 0 1px var(--md-sys-color-primary);
+    }
+
+    .map-route-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .map-route-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--md-sys-color-on-surface);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .map-route-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--md-sys-color-on-surface-variant);
+    }
+
+    .map-offer-card {
+      background-color: var(--md-sys-color-surface-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: var(--md-sys-shape-corner-medium);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .map-offer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .map-offer-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .map-offer-actions .m3-btn-tonal,
+    .map-offer-actions .m3-btn-filled {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    .map-arrow-icon {
+      background: transparent;
+      border: none;
+      pointer-events: none;
+    }
+
+    /* Leaflet Theme Integration */
+    .leaflet-tooltip.m3-map-tooltip {
+      background-color: var(--md-sys-color-surface-container-highest);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline);
+      border-radius: var(--md-sys-shape-corner-small);
+      box-shadow: var(--md-sys-elevation-3);
+      padding: 8px 10px;
+      font-family: var(--md-sys-typescale-font-plain);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .leaflet-tooltip.m3-map-tooltip::before {
+      border-top-color: var(--md-sys-color-outline);
+    }
+
+    .leaflet-control-zoom a {
+      background-color: var(--md-sys-color-surface-container) !important;
+      color: var(--md-sys-color-on-surface) !important;
+      border-color: var(--md-sys-color-outline-variant) !important;
+    }
+
+    .leaflet-control-zoom a:hover {
+      background-color: var(--md-sys-color-surface-container-high) !important;
+      color: var(--md-sys-color-primary) !important;
+    }
+
+    .leaflet-control-attribution {
+      background-color: rgba(9, 13, 22, 0.72) !important;
+      color: #94a3b8 !important;
+      font-size: 10px !important;
+    }
+
+    html[data-theme="light"] .leaflet-control-attribution {
+      background-color: rgba(248, 250, 252, 0.85) !important;
+      color: #475569 !important;
+    }
+
+    .leaflet-control-attribution a {
+      color: var(--md-sys-color-primary) !important;
+    }
+
+    .m3-segmented-btn:focus-visible,
+    .map-action-btn:focus-visible,
+    .map-dir-pill:focus-visible,
+    .map-route-item:focus-visible,
+    .map-focus-clear:focus-visible,
+    .m3-tab-item:focus-visible,
+    .m3-chip:focus-visible,
+    .m3-select:focus-visible,
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--md-sys-color-primary);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 1024px) {
+      .map-workspace {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      .map-canvas-wrap,
+      #routeMap {
+        height: 460px;
+      }
+      .map-inspector {
+        border-left: none;
+        border-top: 1px solid var(--md-sys-color-outline-variant);
+        max-height: 420px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
     /* Empty State */
     .m3-empty-state {
       text-align: center;
@@ -1129,13 +1557,17 @@
 
         <!-- Segmented View Mode Switcher -->
         <div class="m3-segmented-group" role="group" aria-label="View switcher">
-          <button class="m3-segmented-btn active" id="tableViewBtn">
+          <button class="m3-segmented-btn active" id="tableViewBtn" aria-pressed="true">
             <span class="material-symbols-outlined" style="font-size: 18px;">table_rows</span>
             Table
           </button>
-          <button class="m3-segmented-btn" id="cardViewBtn">
+          <button class="m3-segmented-btn" id="cardViewBtn" aria-pressed="false">
             <span class="material-symbols-outlined" style="font-size: 18px;">grid_view</span>
             Cards
+          </button>
+          <button class="m3-segmented-btn" id="mapViewBtn" aria-pressed="false">
+            <span class="material-symbols-outlined" style="font-size: 18px;">map</span>
+            Map
           </button>
         </div>
       </div>
@@ -1168,6 +1600,58 @@
       <!-- Populated dynamically via JS -->
     </div>
 
+    <!-- Map View -->
+    <section id="mapContainer" class="m3-map-card" style="display: none;" aria-label="Interactive route map">
+      <div class="map-toolbar">
+        <div class="map-toolbar-left">
+          <span class="map-summary-text" id="mapSummaryText">
+            <span class="material-symbols-outlined" style="font-size: 18px; color: var(--md-sys-color-primary);">route</span>
+            0 routes • 0 cities
+          </span>
+          <span class="map-unmapped-badge" id="mapUnmappedBadge" style="display: none;"></span>
+          <span class="map-focus-pill" id="mapFocusPill" style="display: none;">
+            <span id="mapFocusLabel"></span>
+            <button type="button" class="map-focus-clear" id="mapFocusClearBtn" title="Clear selection" aria-label="Clear map selection">
+              <span class="material-symbols-outlined" style="font-size: 16px;">close</span>
+            </button>
+          </span>
+        </div>
+
+        <div class="map-toolbar-right">
+          <div class="map-legend" id="mapLegend" aria-label="Route color legend"></div>
+
+          <div class="m3-select-wrapper">
+            <select id="mapColorSelect" class="m3-select map-color-select" aria-label="Color routes by">
+              <option value="quality">Color: Deal Quality</option>
+              <option value="pace">Color: Daily Pace</option>
+            </select>
+            <span class="material-symbols-outlined m3-select-arrow" style="font-size: 18px; right: 8px;">arrow_drop_down</span>
+          </div>
+
+          <button type="button" class="map-action-btn" id="mapFitBtn" title="Fit all visible routes">
+            <span class="material-symbols-outlined" style="font-size: 18px;">fit_screen</span>
+            Fit all
+          </button>
+        </div>
+      </div>
+
+      <div class="map-workspace">
+        <div class="map-canvas-wrap">
+          <div id="routeMap" role="application" aria-label="European relocation routes map"></div>
+          <div id="mapFallback" class="map-fallback" style="display: none;">
+            <span class="material-symbols-outlined" style="font-size: 40px; color: var(--md-sys-color-error);">wifi_off</span>
+            <strong style="color: var(--md-sys-color-on-surface);">Map library could not load</strong>
+            <span style="font-size: 13px;">Check your internet connection to load Leaflet and map tiles.</span>
+          </div>
+        </div>
+
+        <aside class="map-inspector" id="mapInspector" aria-label="Route details">
+          <div class="map-inspector-header" id="mapInspectorHeader"></div>
+          <div class="map-inspector-list" id="mapInspectorList"></div>
+        </aside>
+      </div>
+    </section>
+
     <!-- Empty State -->
     <div id="emptyState" class="m3-empty-state" style="display: none;">
       <span class="material-symbols-outlined m3-empty-icon">search_off</span>
@@ -1183,6 +1667,17 @@
 
   <script>
     (function() {
+      // --- MAP RUNTIME ---
+      let mapInstance = null;
+      let baseTileLayer = null;
+      let labelTileLayer = null;
+      let routeLayerGroup = null;
+      let cityLayerGroup = null;
+      let mapNeedsFit = true;
+      let lastRenderedFilterSig = '';
+      let lastMappedRoutes = [];
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
       // --- THEME MANAGEMENT ---
       const htmlEl = document.documentElement;
       const themeToggleBtn = document.getElementById('themeToggleBtn');
@@ -1198,6 +1693,9 @@
         htmlEl.setAttribute('data-theme', theme);
         localStorage.setItem('movacar-m3-theme', theme);
         themeIcon.textContent = theme === 'dark' ? 'light_mode' : 'dark_mode';
+        if (typeof updateMapBasemap === 'function') {
+          updateMapBasemap(theme);
+        }
       }
 
       setTheme(getInitialTheme());
@@ -1217,7 +1715,211 @@
         }
       });
 
+      // --- CITY COORDINATES & RESOLUTION ---
+      // Exact Movacar API coords for 91 active cities + accurate fallback coords for
+      // the remaining 16 cities in destinations.json and config.json European hubs.
+      const CITY_COORDS = {
+        // Active destinations.json cities (107)
+        'aach': [47.8441, 8.8520],
+        'aachen': [50.7764, 6.0839],
+        'aartselaar': [51.1342, 4.3867],
+        'alcalá de henares': [40.4820, -3.3640],
+        'amstelveen': [52.3731, 4.8925],
+        'aurich': [53.4696, 7.4824],
+        'beckum': [51.7555, 8.0411],
+        'bergamo': [45.6945, 9.6699],
+        'bergen auf rügen': [54.4173, 13.4306],
+        'berlin': [52.5109, 13.3989],
+        'bielefeld': [52.0191, 8.5310],
+        'bilbao': [43.2630, -2.9350],
+        'bochum': [51.4818, 7.2197],
+        'bologna': [44.4938, 11.3426],
+        'bonn': [50.7353, 7.1025],
+        'braunschweig': [52.2647, 10.5236],
+        'bremen': [53.0758, 8.8072],
+        'brilon': [51.3951, 8.5699],
+        'bristol': [51.4545, -2.5879],
+        'broxburn': [55.9344, -3.4694],
+        'cabriès': [43.4412, 5.3799],
+        'castellanza': [45.6116, 8.8997],
+        'champlan': [48.7076, 2.2757],
+        'crailsheim': [49.1366, 10.0720],
+        'dagneux': [45.8541, 5.0750],
+        'dormagen': [51.0934, 6.8416],
+        'dortmund': [51.5142, 7.4653],
+        'dresden': [51.0493, 13.7381],
+        'duisburg': [51.4350, 6.7596],
+        'edinburgh': [55.9533, -3.1883],
+        'erfurt': [50.9778, 11.0287],
+        'ettlingenweier': [48.9287, 8.3896],
+        'flensburg': [54.7833, 9.4333],
+        'florence': [43.7698, 11.2556],
+        'frankfurt am main': [50.1106, 8.6821],
+        'friedrichshafen': [47.6542, 9.4792],
+        'gattières': [43.7607, 7.1781],
+        'gera': [50.8766, 12.0833],
+        'gersthofen': [48.4248, 10.8779],
+        'goussainville': [49.0315, 2.4675],
+        'graz': [47.0709, 15.4383],
+        'greifswald': [54.0958, 13.3815],
+        'göppingen': [48.7031, 9.6541],
+        'göteborgs stad': [57.7089, 11.9746],
+        'güstrow': [53.7936, 12.1765],
+        'gütersloh': [51.9064, 8.3782],
+        'hamburg': [53.5503, 10.0007],
+        'hamburg flughafen': [53.6304, 9.9882],
+        'heidelberg': [49.4094, 8.6947],
+        'hörsching': [48.2265, 14.1783],
+        'ihringen': [48.0440, 7.6484],
+        'kassel': [51.3155, 9.4924],
+        'kastorf': [53.7486, 10.5687],
+        'kiel': [54.3227, 10.1356],
+        'korntal-münchingen': [48.8433, 9.1069],
+        'laatzen': [52.3077, 9.8133],
+        'leer': [53.2332, 7.4568],
+        'leipzig': [51.3406, 12.3747],
+        'lille': [50.6366, 3.0635],
+        'lingen': [52.5225, 7.3166],
+        'madrid': [40.4167, -3.7036],
+        'mainz': [49.9995, 8.2736],
+        'mannheim': [49.4893, 8.4673],
+        'marburg': [50.8090, 8.7705],
+        'málaga': [36.7213, -4.4216],
+        'mérignac': [44.8386, -0.6436],
+        'münchen': [48.1371, 11.5754],
+        'münster': [51.9625, 7.6252],
+        'nantes': [47.2186, -1.5541],
+        'neu-ulm': [48.3953, 10.0005],
+        'neubrandenburg': [53.5574, 13.2603],
+        'nürnberg': [49.4539, 11.0773],
+        'oldenburg': [53.1390, 8.2146],
+        'osnabrück': [52.2720, 8.0476],
+        'regensburg': [49.0195, 12.0975],
+        'rheinmünster': [48.7528, 8.0405],
+        'roma': [41.9028, 12.4964],
+        'rostock': [54.0887, 12.1400],
+        'saint-alban': [43.6923, 1.4136],
+        'saint-jean-de-gonville': [46.2120, 5.9514],
+        'salzburg': [47.7981, 13.0465],
+        'schwerin': [53.6288, 11.4148],
+        'sevilla': [37.3886, -5.9953],
+        'sint-pieters-leeuw': [50.7800, 4.2444],
+        'staffanstorps kommun': [55.6431, 13.2063],
+        'stockholm': [59.3251, 18.0711],
+        'stralsund': [54.3096, 13.0821],
+        'strasbourg': [48.5846, 7.7507],
+        'stuttgart': [48.7784, 9.1800],
+        'trier': [49.7596, 6.6442],
+        'turin': [45.0678, 7.6825],
+        'ulm': [48.3985, 9.9912],
+        'valència': [39.4697, -0.3763],
+        'venezia': [45.4408, 12.3155],
+        'viladecans': [41.3163, 2.0156],
+        'waiblingen': [48.8303, 9.3169],
+        'wangen': [47.6873, 9.8323],
+        'weyhe': [52.9821, 8.8496],
+        'wien': [48.2082, 16.3738],
+        'wiener neudorf': [48.0890, 16.3142],
+        'wiesbaden': [50.0820, 8.2417],
+        'wiesing': [47.4046, 11.7986],
+        'wilhelmshaven': [53.5279, 8.1063],
+        'würzburg': [49.7934, 9.9310],
+        'zamudio': [43.2828, -2.8624],
+        'zeven': [53.2993, 9.2804],
+        'zürich': [47.3744, 8.5410],
+        // Additional European hubs from config.json
+        'lisbon': [38.7223, -9.1393],
+        'lisboa': [38.7223, -9.1393],
+        'porto': [41.1579, -8.6291],
+        'faro': [37.0194, -7.9322],
+        'barcelona': [41.3874, 2.1686],
+        'nice': [43.7102, 7.2620],
+        'bordeaux': [44.8378, -0.5792],
+        'marseille': [43.2965, 5.3698],
+        'toulouse': [43.6047, 1.4442],
+        'lyon': [45.7640, 4.8357],
+        'milan': [45.4642, 9.1900],
+        'napoli': [40.8518, 14.2681],
+        'pisa': [43.7228, 10.4017],
+        'olbia': [40.9236, 9.4964],
+        'cagliari': [39.2238, 9.1217],
+        'oslo': [59.9139, 10.7522],
+        'maura': [60.2586, 11.0319],
+        'bergen': [60.3913, 5.3221],
+        'tromsø': [69.6492, 18.9553],
+        'malmö': [55.6050, 13.0038],
+        'copenhagen': [55.6761, 12.5683],
+        'københavn': [55.6761, 12.5683],
+        'hanover': [52.3759, 9.7320],
+        'lübeck': [53.8655, 10.6866],
+        'cuxhaven': [53.8593, 8.6879],
+        'düsseldorf': [51.2277, 6.7735],
+        'freiburg': [47.9990, 7.8421],
+        'konstanz': [47.6779, 9.1732],
+        'lindau': [47.5461, 9.6843],
+        'augsburg': [48.3705, 10.8978],
+        'magdeburg': [52.1205, 11.6276],
+        'biarritz': [43.4832, -1.5586],
+        'la rochelle': [46.1603, -1.1511],
+        'brest': [48.3904, -4.4861],
+        'rennes': [48.1173, -1.6778],
+        'saint-nazaire': [47.2735, -2.2138],
+        'santander': [43.4623, -3.8099],
+        'san sebastián': [43.3183, -1.9812]
+      };
+
+      const CITY_ALIASES = {
+        'munich': 'münchen',
+        'venice': 'venezia',
+        'rome': 'roma',
+        'vienna': 'wien',
+        'gothenburg': 'göteborgs stad',
+        'göteborg': 'göteborgs stad',
+        'zurich': 'zürich',
+        'nuremberg': 'nürnberg',
+        'valencia': 'valència',
+        'malaga': 'málaga',
+        'firenze': 'florence',
+        'torino': 'turin',
+        'staffanstorp': 'staffanstorps kommun',
+        'seville': 'sevilla',
+        'hannover': 'hanover',
+        'cologne': 'köln',
+        'milan': 'milan',
+        'milano': 'milan',
+        'naples': 'napoli',
+        'wangen im allgäu': 'wangen'
+      };
+
+      function resolveCoords(cityName, explicitLat, explicitLng) {
+        if (typeof explicitLat === 'number' && typeof explicitLng === 'number' && !isNaN(explicitLat) && !isNaN(explicitLng)) {
+          return [explicitLat, explicitLng];
+        }
+        if (!cityName) return null;
+        const lower = cityName.toLowerCase().trim();
+        if (CITY_COORDS[lower]) return CITY_COORDS[lower];
+        const alias = CITY_ALIASES[lower];
+        if (alias && CITY_COORDS[alias]) return CITY_COORDS[alias];
+
+        const stripped = lower.replace(/\s*\((?:near|bei)\s+[^)]+\)/i, '').trim();
+        if (CITY_COORDS[stripped]) return CITY_COORDS[stripped];
+        const strippedAlias = CITY_ALIASES[stripped];
+        if (strippedAlias && CITY_COORDS[strippedAlias]) return CITY_COORDS[strippedAlias];
+
+        const parenthetical = lower.match(/\((?:near|bei)\s+([^)]+)\)/i);
+        if (parenthetical) {
+          const hub = parenthetical[1].replace(/airport/i, '').trim();
+          if (CITY_COORDS[hub]) return CITY_COORDS[hub];
+          const hubAlias = CITY_ALIASES[hub];
+          if (hubAlias && CITY_COORDS[hubAlias]) return CITY_COORDS[hubAlias];
+        }
+        return null;
+      }
+
       // --- APPLICATION STATE ---
+      const storedView = localStorage.getItem('movacar-view-mode');
+      const initialViewMode = (storedView === 'table' || storedView === 'cards' || storedView === 'map') ? storedView : 'table';
+
       let state = {
         allOffers: [],
         matchesByRule: {},
@@ -1229,8 +1931,647 @@
         maxDailyPace: 9999,
         sortKey: 'includedDays',
         sortDir: 'desc',
-        viewMode: 'table'
+        viewMode: initialViewMode,
+        mapColorBy: 'quality',
+        selectedRouteKey: null,
+        selectedCity: null,
+        cityDirectionFilter: 'all'
       };
+
+      // Map runtime variables are declared above theme management to avoid TDZ errors.
+
+      function getTileUrls(theme) {
+        if (theme === 'light') {
+          return {
+            base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+            labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
+          };
+        }
+        return {
+          base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+          labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
+        };
+      }
+
+      function updateMapBasemap(theme) {
+        if (!mapInstance || typeof L === 'undefined') return;
+        const urls = getTileUrls(theme);
+        if (baseTileLayer) {
+          baseTileLayer.setUrl(urls.base);
+        } else {
+          baseTileLayer = L.tileLayer(urls.base, {
+            attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+            maxNativeZoom: 16,
+            maxZoom: 18
+          }).addTo(mapInstance);
+        }
+        if (labelTileLayer) {
+          labelTileLayer.setUrl(urls.labels);
+        } else {
+          labelTileLayer = L.tileLayer(urls.labels, {
+            maxNativeZoom: 16,
+            maxZoom: 18,
+            pane: 'tilePane',
+            opacity: 0.85
+          }).addTo(mapInstance);
+        }
+        if (state.viewMode === 'map') {
+          renderMap(getFilteredOffers(), { skipFit: true });
+        }
+      }
+
+      function ensureMapInitialized() {
+        const fallback = document.getElementById('mapFallback');
+        if (typeof L === 'undefined') {
+          if (fallback) fallback.style.display = 'flex';
+          return null;
+        }
+        if (fallback) fallback.style.display = 'none';
+        if (mapInstance) return mapInstance;
+
+        mapInstance = L.map('routeMap', {
+          center: [49.5, 10.5],
+          zoom: 5,
+          zoomControl: true,
+          preferCanvas: false
+        });
+
+        const currentTheme = htmlEl.getAttribute('data-theme') || 'dark';
+        const urls = getTileUrls(currentTheme);
+        baseTileLayer = L.tileLayer(urls.base, {
+          attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+          maxNativeZoom: 16,
+          maxZoom: 18
+        }).addTo(mapInstance);
+        labelTileLayer = L.tileLayer(urls.labels, {
+          maxNativeZoom: 16,
+          maxZoom: 18,
+          pane: 'tilePane',
+          opacity: 0.85
+        }).addTo(mapInstance);
+
+        routeLayerGroup = L.layerGroup().addTo(mapInstance);
+        cityLayerGroup = L.layerGroup().addTo(mapInstance);
+
+        mapInstance.on('click', () => {
+          if (state.selectedRouteKey || state.selectedCity) {
+            state.selectedRouteKey = null;
+            state.selectedCity = null;
+            state.cityDirectionFilter = 'all';
+            renderMap(getFilteredOffers(), { skipFit: true });
+          }
+        });
+
+        return mapInstance;
+      }
+
+      function buildCurvedArc(fromLatLng, toLatLng, segments = 24) {
+        const [lat1, lng1] = fromLatLng;
+        const [lat2, lng2] = toLatLng;
+        const dLat = lat2 - lat1;
+        const dLng = lng2 - lng1;
+        const dist = Math.hypot(dLat, dLng);
+        if (dist < 0.01) {
+          return { points: [fromLatLng, toLatLng], midpoint: fromLatLng, angleDeg: 0 };
+        }
+        // Perpendicular unit vector gives A->B and B->A opposite curvatures
+        const nx = -dLat / dist;
+        const ny = dLng / dist;
+        const offset = Math.min(2.2, Math.max(0.18, dist * 0.16));
+        const ctrlLat = (lat1 + lat2) / 2 + ny * offset;
+        const ctrlLng = (lng1 + lng2) / 2 + nx * offset;
+
+        const points = [];
+        for (let i = 0; i <= segments; i++) {
+          const t = i / segments;
+          const inv = 1 - t;
+          const lat = inv * inv * lat1 + 2 * inv * t * ctrlLat + t * t * lat2;
+          const lng = inv * inv * lng1 + 2 * inv * t * ctrlLng + t * t * lng2;
+          points.push([lat, lng]);
+        }
+
+        // Tangent at t = 0.52 for directional arrowhead rotation
+        const tm = 0.52;
+        const invm = 1 - tm;
+        const midLat = invm * invm * lat1 + 2 * invm * tm * ctrlLat + tm * tm * lat2;
+        const midLng = invm * invm * lng1 + 2 * invm * tm * ctrlLng + tm * tm * lng2;
+        const dLatDt = 2 * invm * (ctrlLat - lat1) + 2 * tm * (lat2 - ctrlLat);
+        const dLngDt = 2 * invm * (ctrlLng - lng1) + 2 * tm * (lng2 - ctrlLng);
+        const cosLat = Math.cos((midLat * Math.PI) / 180);
+        // Screen-space angle (0deg points right/east)
+        const angleDeg = (Math.atan2(-dLatDt, dLngDt * cosLat) * 180) / Math.PI;
+
+        return { points, midpoint: [midLat, midLng], angleDeg };
+      }
+
+      function getRouteColor(route) {
+        if (state.mapColorBy === 'pace') {
+          if (route.bestPace > 0 && route.bestPace <= 250) return '#10b981';
+          if (route.bestPace > 0 && route.bestPace < 500) return '#38bdf8';
+          return '#ef4444';
+        }
+        if (route.hasOneEur) return '#10b981';
+        if (route.bestPace > 0 && route.bestPace <= 250) return '#38bdf8';
+        if (route.bestPace > 0 && route.bestPace <= 450) return '#a855f7';
+        return '#f59e0b';
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function updateMapLegend() {
+        const legend = document.getElementById('mapLegend');
+        if (!legend) return;
+        const items = state.mapColorBy === 'pace'
+          ? [
+              { color: '#10b981', label: '≤250 km/d' },
+              { color: '#38bdf8', label: '251–499 km/d' },
+              { color: '#ef4444', label: '≥500 km/d' }
+            ]
+          : [
+              { color: '#10b981', label: '€1 Deal' },
+              { color: '#38bdf8', label: '≤250 km/d' },
+              { color: '#a855f7', label: '≤450 km/d' },
+              { color: '#f59e0b', label: '>450 km/d' }
+            ];
+        legend.innerHTML = items.map(i =>
+          `<span class="map-legend-item"><span class="map-legend-dot" style="background:${i.color};"></span>${i.label}</span>`
+        ).join('');
+      }
+
+      function aggregateRoutes(offers) {
+        const routeMap = new Map();
+        let unmappedCount = 0;
+
+        for (const o of offers) {
+          const originCoords = resolveCoords(o.origin, o.originLat, o.originLng);
+          const destCoords = resolveCoords(o.destination, o.destLat, o.destLng);
+          if (!originCoords || !destCoords) {
+            unmappedCount++;
+            continue;
+          }
+          const key = `${o.origin}→${o.destination}`;
+          let entry = routeMap.get(key);
+          if (!entry) {
+            entry = {
+              key,
+              origin: o.origin,
+              destination: o.destination,
+              originCoords,
+              destCoords,
+              offers: [],
+              count: 0,
+              hasOneEur: false,
+              bestPriceEur: Infinity,
+              bestPrice: o.price,
+              maxIncludedDays: 0,
+              bestPace: Infinity,
+              distKm: o.distKm || 0
+            };
+            routeMap.set(key, entry);
+          }
+          entry.offers.push(o);
+          entry.count++;
+          if (o.priceEur <= 1) entry.hasOneEur = true;
+          if ((o.priceEur ?? Infinity) < entry.bestPriceEur) {
+            entry.bestPriceEur = o.priceEur;
+            entry.bestPrice = o.price;
+          }
+          if ((o.includedDaysNum || 0) > entry.maxIncludedDays) {
+            entry.maxIncludedDays = o.includedDaysNum || 0;
+          }
+          if (o.dailyKmIncluded > 0 && o.dailyKmIncluded < entry.bestPace) {
+            entry.bestPace = o.dailyKmIncluded;
+          }
+          if (!entry.distKm && o.distKm) entry.distKm = o.distKm;
+        }
+
+        const routes = Array.from(routeMap.values()).map(r => ({
+          ...r,
+          bestPace: r.bestPace === Infinity ? 0 : r.bestPace,
+          bestPriceEur: r.bestPriceEur === Infinity ? 0 : r.bestPriceEur
+        }));
+
+        routes.sort((a, b) => {
+          if (a.hasOneEur !== b.hasOneEur) return a.hasOneEur ? -1 : 1;
+          if (b.maxIncludedDays !== a.maxIncludedDays) return b.maxIncludedDays - a.maxIncludedDays;
+          const pA = a.bestPace || 9999;
+          const pB = b.bestPace || 9999;
+          if (pA !== pB) return pA - pB;
+          return a.bestPriceEur - b.bestPriceEur;
+        });
+
+        return { routes, unmappedCount };
+      }
+
+      function renderMapInspector(routes, cityStats) {
+        const header = document.getElementById('mapInspectorHeader');
+        const list = document.getElementById('mapInspectorList');
+        const focusPill = document.getElementById('mapFocusPill');
+        const focusLabel = document.getElementById('mapFocusLabel');
+        if (!header || !list) return;
+
+        if (state.selectedRouteKey) {
+          const route = routes.find(r => r.key === state.selectedRouteKey);
+          if (route) {
+            if (focusPill && focusLabel) {
+              focusLabel.textContent = `${route.origin} → ${route.destination}`;
+              focusPill.style.display = 'inline-flex';
+            }
+            header.innerHTML = `
+              <div class="map-inspector-title-row">
+                <button type="button" class="map-dir-pill" id="mapBackBtn" style="display:inline-flex;align-items:center;gap:4px;">
+                  <span class="material-symbols-outlined" style="font-size:15px;">arrow_back</span> All routes
+                </button>
+                <span class="m3-badge m3-badge-rule">${route.count} offer${route.count === 1 ? '' : 's'}</span>
+              </div>
+              <div class="map-inspector-title">
+                ${escapeHtml(route.origin)}
+                <span class="material-symbols-outlined" style="font-size:16px;color:var(--md-sys-color-primary);">arrow_forward</span>
+                ${escapeHtml(route.destination)}
+              </div>
+              <div class="map-inspector-sub">
+                ${route.distKm ? `${route.distKm} km • ` : ''}Up to ${route.maxIncludedDays}d incl.${route.bestPace ? ` • Best ${route.bestPace} km/d` : ''}
+              </div>
+            `;
+            document.getElementById('mapBackBtn').addEventListener('click', () => {
+              state.selectedRouteKey = null;
+              renderMap(getFilteredOffers(), { skipFit: true });
+            });
+
+            list.innerHTML = route.offers.map(o => {
+              const isOneEur = o.priceEur <= 1;
+              const priceBadge = isOneEur
+                ? `<span class="m3-badge m3-badge-price-one"><span class="material-symbols-outlined" style="font-size:12px;">sell</span> €1</span>`
+                : `<span class="m3-badge m3-badge-price-standard">${escapeHtml(o.price)}</span>`;
+              let paceBadge = '';
+              if (o.dailyKmIncluded) {
+                let paceClass = 'm3-badge-pace-moderate';
+                if (o.dailyKmIncluded <= 250) paceClass = 'm3-badge-pace-relaxed';
+                else if (o.dailyKmIncluded >= 500) paceClass = 'm3-badge-pace-brisk';
+                paceBadge = `<span class="m3-badge ${paceClass}">${o.dailyKmIncluded} km/d</span>`;
+              }
+              const mapsUrl = o.mapsUrl || ('https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(o.origin) + '&destination=' + encodeURIComponent(o.destination) + '&travelmode=driving');
+              return `
+                <article class="map-offer-card">
+                  <div class="map-offer-top">
+                    <div>
+                      <div class="vehicle-title" style="font-size:13px;">${escapeHtml(o.title)}</div>
+                      <div class="vehicle-provider">${escapeHtml(o.provider)}</div>
+                    </div>
+                    ${priceBadge}
+                  </div>
+                  <div class="map-route-meta">
+                    <span class="days-included-highlight">${o.includedDaysNum}d incl.</span>
+                    ${o.extraDaysNum ? `<span>(+${o.extraDaysNum}d extra)</span>` : ''}
+                    ${paceBadge}
+                  </div>
+                  <div class="map-inspector-sub">${escapeHtml(o.earliestPickup || '')} – ${escapeHtml(o.latestDelivery || '')}</div>
+                  <div class="map-offer-actions">
+                    <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="m3-btn-tonal" style="flex:1;justify-content:center;">
+                      <span class="material-symbols-outlined" style="font-size:16px;">map</span> Maps
+                    </a>
+                    <a href="${o.checkoutUrl || o.url}" target="_blank" rel="noopener noreferrer" class="m3-btn-filled" style="flex:1.6;justify-content:center;">
+                      Book <span class="material-symbols-outlined" style="font-size:15px;">open_in_new</span>
+                    </a>
+                  </div>
+                </article>
+              `;
+            }).join('');
+            return;
+          }
+        }
+
+        let visibleRoutes = routes;
+        if (state.selectedCity) {
+          const stats = cityStats.get(state.selectedCity);
+          if (focusPill && focusLabel) {
+            focusLabel.textContent = state.selectedCity;
+            focusPill.style.display = 'inline-flex';
+          }
+          visibleRoutes = routes.filter(r => {
+            if (state.cityDirectionFilter === 'from') return r.origin === state.selectedCity;
+            if (state.cityDirectionFilter === 'to') return r.destination === state.selectedCity;
+            return r.origin === state.selectedCity || r.destination === state.selectedCity;
+          });
+          header.innerHTML = `
+            <div class="map-inspector-title-row">
+              <div class="map-inspector-title">
+                <span class="material-symbols-outlined" style="font-size:18px;color:var(--md-sys-color-primary);">location_on</span>
+                ${escapeHtml(state.selectedCity)}
+              </div>
+              <button type="button" class="map-dir-pill" id="mapClearCityBtn">Clear</button>
+            </div>
+            <div class="map-inspector-sub">${stats ? `${stats.out} departing • ${stats.in} arriving` : ''}</div>
+            <div class="map-dir-pills" role="group" aria-label="Route direction filter">
+              <button type="button" class="map-dir-pill ${state.cityDirectionFilter === 'all' ? 'active' : ''}" data-dir="all">All (${stats ? stats.out + stats.in : visibleRoutes.length})</button>
+              <button type="button" class="map-dir-pill ${state.cityDirectionFilter === 'from' ? 'active' : ''}" data-dir="from">Departing (${stats ? stats.out : 0})</button>
+              <button type="button" class="map-dir-pill ${state.cityDirectionFilter === 'to' ? 'active' : ''}" data-dir="to">Arriving (${stats ? stats.in : 0})</button>
+            </div>
+          `;
+          document.getElementById('mapClearCityBtn').addEventListener('click', () => {
+            state.selectedCity = null;
+            state.cityDirectionFilter = 'all';
+            renderMap(getFilteredOffers(), { skipFit: true });
+          });
+          header.querySelectorAll('[data-dir]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.cityDirectionFilter = btn.getAttribute('data-dir');
+              renderMap(getFilteredOffers(), { skipFit: true });
+            });
+          });
+        } else {
+          if (focusPill) focusPill.style.display = 'none';
+          header.innerHTML = `
+            <div class="map-inspector-title-row">
+              <h2 class="map-inspector-title" style="margin:0;">Routes (${routes.length})</h2>
+              <span class="map-inspector-sub">Best deals first</span>
+            </div>
+            <div class="map-inspector-sub">Click a city node or curved arc to inspect deals.</div>
+          `;
+        }
+
+        if (visibleRoutes.length === 0) {
+          list.innerHTML = `<div class="map-inspector-sub" style="padding:20px 8px;text-align:center;">No routes match this direction filter.</div>`;
+          return;
+        }
+
+        list.innerHTML = visibleRoutes.map(r => {
+          const priceBadge = r.hasOneEur
+            ? `<span class="m3-badge m3-badge-price-one">€1</span>`
+            : `<span class="m3-badge m3-badge-price-standard">${escapeHtml(r.bestPrice)}</span>`;
+          let paceBadge = '';
+          if (r.bestPace) {
+            let paceClass = 'm3-badge-pace-moderate';
+            if (r.bestPace <= 250) paceClass = 'm3-badge-pace-relaxed';
+            else if (r.bestPace >= 500) paceClass = 'm3-badge-pace-brisk';
+            paceBadge = `<span class="m3-badge ${paceClass}">${r.bestPace} km/d</span>`;
+          }
+          const isSelected = state.selectedRouteKey === r.key;
+          return `
+            <button type="button" class="map-route-item ${isSelected ? 'active' : ''}" data-route-key="${escapeHtml(r.key)}">
+              <div class="map-route-item-top">
+                <span class="map-route-name">
+                  ${escapeHtml(r.origin)}
+                  <span class="material-symbols-outlined" style="font-size:14px;color:var(--md-sys-color-primary);">arrow_forward</span>
+                  ${escapeHtml(r.destination)}
+                </span>
+                ${priceBadge}
+              </div>
+              <div class="map-route-meta">
+                <span class="days-included-highlight">${r.maxIncludedDays}d incl.</span>
+                ${paceBadge}
+                <span>${r.count} deal${r.count === 1 ? '' : 's'}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        list.querySelectorAll('.map-route-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-route-key');
+            const target = routes.find(r => r.key === key);
+            state.selectedRouteKey = key;
+            state.selectedCity = null;
+            renderMap(getFilteredOffers(), { skipFit: true });
+            if (target && mapInstance) {
+              const bounds = L.latLngBounds([target.originCoords, target.destCoords]);
+              mapInstance.fitBounds(bounds.pad(0.45), { maxZoom: 8, animate: !prefersReducedMotion });
+            }
+          });
+        });
+      }
+
+      function fitMapToRoutes(routes) {
+        if (!mapInstance || routes.length === 0) return;
+        const pts = [];
+        for (const r of routes) {
+          pts.push(r.originCoords, r.destCoords);
+        }
+        if (pts.length > 0) {
+          mapInstance.fitBounds(L.latLngBounds(pts).pad(0.12), {
+            maxZoom: 8,
+            animate: !prefersReducedMotion
+          });
+        }
+      }
+
+      function renderMap(offers, options = {}) {
+        const map = ensureMapInitialized();
+        updateMapLegend();
+
+        const { routes, unmappedCount } = aggregateRoutes(offers);
+        lastMappedRoutes = routes;
+
+        // Clear stale selections if filters removed them
+        if (state.selectedRouteKey && !routes.some(r => r.key === state.selectedRouteKey)) {
+          state.selectedRouteKey = null;
+        }
+        if (state.selectedCity && !routes.some(r => r.origin === state.selectedCity || r.destination === state.selectedCity)) {
+          state.selectedCity = null;
+          state.cityDirectionFilter = 'all';
+        }
+
+        // Compute city stats
+        const cityStats = new Map();
+        for (const r of routes) {
+          if (!cityStats.has(r.origin)) {
+            cityStats.set(r.origin, { name: r.origin, coords: r.originCoords, out: 0, in: 0, hasOneEur: false });
+          }
+          if (!cityStats.has(r.destination)) {
+            cityStats.set(r.destination, { name: r.destination, coords: r.destCoords, out: 0, in: 0, hasOneEur: false });
+          }
+          const origS = cityStats.get(r.origin);
+          origS.out++;
+          if (r.hasOneEur) origS.hasOneEur = true;
+          const destS = cityStats.get(r.destination);
+          destS.in++;
+          if (r.hasOneEur) destS.hasOneEur = true;
+        }
+
+        // Toolbar summary
+        const summary = document.getElementById('mapSummaryText');
+        if (summary) {
+          summary.innerHTML = `<span class="material-symbols-outlined" style="font-size: 18px; color: var(--md-sys-color-primary);">route</span>${routes.length} route${routes.length === 1 ? '' : 's'} • ${cityStats.size} cit${cityStats.size === 1 ? 'y' : 'ies'}`;
+        }
+        const unmappedBadge = document.getElementById('mapUnmappedBadge');
+        if (unmappedBadge) {
+          if (unmappedCount > 0) {
+            unmappedBadge.textContent = `${unmappedCount} unmapped`;
+            unmappedBadge.style.display = 'inline-flex';
+          } else {
+            unmappedBadge.style.display = 'none';
+          }
+        }
+
+        renderMapInspector(routes, cityStats);
+
+        if (!map || !routeLayerGroup || !cityLayerGroup) return;
+
+        routeLayerGroup.clearLayers();
+        cityLayerGroup.clearLayers();
+
+        const hasFocus = Boolean(state.selectedRouteKey || state.selectedCity);
+        const dense = routes.length > 150;
+        const showAllArrows = routes.length <= 60;
+
+        // Draw non-highlighted routes first, highlighted routes last (on top)
+        const drawQueue = [...routes].sort((a, b) => {
+          const aMatch = (state.selectedRouteKey && a.key === state.selectedRouteKey) ||
+            (state.selectedCity && (
+              (state.cityDirectionFilter === 'from' && a.origin === state.selectedCity) ||
+              (state.cityDirectionFilter === 'to' && a.destination === state.selectedCity) ||
+              (state.cityDirectionFilter === 'all' && (a.origin === state.selectedCity || a.destination === state.selectedCity))
+            ));
+          const bMatch = (state.selectedRouteKey && b.key === state.selectedRouteKey) ||
+            (state.selectedCity && (
+              (state.cityDirectionFilter === 'from' && b.origin === state.selectedCity) ||
+              (state.cityDirectionFilter === 'to' && b.destination === state.selectedCity) ||
+              (state.cityDirectionFilter === 'all' && (b.origin === state.selectedCity || b.destination === state.selectedCity))
+            ));
+          if (aMatch !== bMatch) return aMatch ? 1 : -1;
+          if (a.hasOneEur !== b.hasOneEur) return a.hasOneEur ? 1 : -1;
+          return 0;
+        });
+
+        for (const r of drawQueue) {
+          const isMatch = state.selectedRouteKey
+            ? r.key === state.selectedRouteKey
+            : state.selectedCity
+              ? (state.cityDirectionFilter === 'from'
+                  ? r.origin === state.selectedCity
+                  : state.cityDirectionFilter === 'to'
+                    ? r.destination === state.selectedCity
+                    : (r.origin === state.selectedCity || r.destination === state.selectedCity))
+              : false;
+
+          const color = getRouteColor(r);
+          let weight = r.hasOneEur ? (dense ? 2.1 : 2.8) : (dense ? 1.2 : 2.0);
+          let opacity = r.hasOneEur ? (dense ? 0.72 : 0.85) : (dense ? 0.28 : 0.55);
+
+          if (hasFocus) {
+            if (isMatch) {
+              weight = 3.5;
+              opacity = 0.95;
+            } else {
+              weight = 1.0;
+              opacity = 0.10;
+            }
+          }
+
+          const arc = buildCurvedArc(r.originCoords, r.destCoords, 24);
+          const line = L.polyline(arc.points, {
+            color,
+            weight,
+            opacity,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: true
+          });
+
+          const tooltipHtml = `
+            <strong>${escapeHtml(r.origin)} → ${escapeHtml(r.destination)}</strong><br/>
+            Best ${escapeHtml(r.bestPrice)} • up to ${r.maxIncludedDays}d incl.${r.bestPace ? ` • ${r.bestPace} km/d` : ''}<br/>
+            <span style="opacity:0.8;">${r.count} deal${r.count === 1 ? '' : 's'}${r.distKm ? ` • ${r.distKm} km` : ''}</span>
+          `;
+          line.bindTooltip(tooltipHtml, {
+            sticky: true,
+            className: 'm3-map-tooltip',
+            direction: 'top',
+            offset: [0, -8]
+          });
+
+          line.on('mouseover', () => {
+            line.bringToFront();
+            line.setStyle({ weight: Math.max(weight + 1.5, 3.8), opacity: 1 });
+          });
+          line.on('mouseout', () => {
+            line.setStyle({ weight, opacity });
+          });
+          line.on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            state.selectedRouteKey = r.key;
+            state.selectedCity = null;
+            renderMap(getFilteredOffers(), { skipFit: true });
+            const bounds = L.latLngBounds([r.originCoords, r.destCoords]);
+            if (!map.getBounds().contains(bounds)) {
+              map.fitBounds(bounds.pad(0.35), { maxZoom: 8, animate: !prefersReducedMotion });
+            }
+          });
+
+          line.addTo(routeLayerGroup);
+
+          if ((hasFocus && isMatch) || (!hasFocus && showAllArrows)) {
+            const arrowIcon = L.divIcon({
+              className: 'map-arrow-icon',
+              html: `<svg width="14" height="14" viewBox="0 0 14 14" style="transform: rotate(${arc.angleDeg.toFixed(1)}deg); display:block;"><path d="M2 2 L12 7 L2 12 L4.8 7 Z" fill="${color}" fill-opacity="${hasFocus && isMatch ? '1' : '0.88'}"/></svg>`,
+              iconSize: [14, 14],
+              iconAnchor: [7, 7]
+            });
+            L.marker(arc.midpoint, { icon: arrowIcon, interactive: false }).addTo(routeLayerGroup);
+          }
+        }
+
+        // Draw city nodes
+        const isDark = (htmlEl.getAttribute('data-theme') || 'dark') === 'dark';
+        for (const c of cityStats.values()) {
+          const degree = c.out + c.in;
+          const radius = Math.min(9, Math.max(5, 4.5 + Math.sqrt(degree) * 0.9));
+          const isCitySelected = state.selectedCity === c.name;
+          const fillColor = c.hasOneEur ? '#10b981' : '#38bdf8';
+
+          const marker = L.circleMarker(c.coords, {
+            radius: isCitySelected ? radius + 2.5 : radius,
+            fillColor,
+            fillOpacity: hasFocus && !isCitySelected && state.selectedRouteKey === null ? 0.55 : 0.92,
+            color: isCitySelected ? '#ffffff' : (isDark ? '#090d16' : '#f8fafc'),
+            weight: isCitySelected ? 2.5 : 1.5
+          });
+
+          marker.bindTooltip(
+            `<strong>${escapeHtml(c.name)}</strong><br/>${c.out} departing • ${c.in} arriving`,
+            { className: 'm3-map-tooltip', direction: 'top', offset: [0, -8] }
+          );
+
+          marker.on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            if (state.selectedCity === c.name) {
+              state.selectedCity = null;
+              state.cityDirectionFilter = 'all';
+            } else {
+              state.selectedCity = c.name;
+              state.selectedRouteKey = null;
+              state.cityDirectionFilter = 'all';
+            }
+            renderMap(getFilteredOffers(), { skipFit: true });
+          });
+
+          marker.addTo(cityLayerGroup);
+        }
+
+        // Detect filter changes so bounds auto-fit cleanly
+        const filterSig = [
+          state.activeProfile,
+          state.searchTerm,
+          state.onlyOneEur,
+          state.minIncludedDays,
+          state.maxDailyPace
+        ].join('|');
+
+        requestAnimationFrame(() => {
+          map.invalidateSize();
+          if (!options.skipFit && (mapNeedsFit || filterSig !== lastRenderedFilterSig)) {
+            fitMapToRoutes(routes);
+            mapNeedsFit = false;
+            lastRenderedFilterSig = filterSig;
+          }
+        });
+      }
 
       function hydrateOffer(o, idToRules) {
         const kmMatch = (o.distance || '').replace(/,/g, '').match(/(\d+)/);
@@ -1477,11 +2818,13 @@
         const emptyState = document.getElementById('emptyState');
         const tableContainer = document.getElementById('tableContainer');
         const cardContainer = document.getElementById('cardContainer');
+        const mapContainer = document.getElementById('mapContainer');
 
         if (offers.length === 0) {
           emptyState.style.display = 'block';
           tableContainer.style.display = 'none';
           cardContainer.style.display = 'none';
+          if (mapContainer) mapContainer.style.display = 'none';
           return;
         } else {
           emptyState.style.display = 'none';
@@ -1490,11 +2833,18 @@
         if (state.viewMode === 'table') {
           tableContainer.style.display = 'block';
           cardContainer.style.display = 'none';
+          if (mapContainer) mapContainer.style.display = 'none';
           renderTable(offers);
-        } else {
+        } else if (state.viewMode === 'cards') {
           tableContainer.style.display = 'none';
           cardContainer.style.display = 'grid';
+          if (mapContainer) mapContainer.style.display = 'none';
           renderCards(offers);
+        } else {
+          tableContainer.style.display = 'none';
+          cardContainer.style.display = 'none';
+          if (mapContainer) mapContainer.style.display = 'block';
+          renderMap(offers);
         }
       }
 
@@ -1692,19 +3042,48 @@
         });
       });
 
-      document.getElementById('tableViewBtn').addEventListener('click', () => {
-        state.viewMode = 'table';
-        document.getElementById('tableViewBtn').classList.add('active');
-        document.getElementById('cardViewBtn').classList.remove('active');
+      function setViewMode(mode) {
+        state.viewMode = mode;
+        localStorage.setItem('movacar-view-mode', mode);
+        const buttons = {
+          table: document.getElementById('tableViewBtn'),
+          cards: document.getElementById('cardViewBtn'),
+          map: document.getElementById('mapViewBtn')
+        };
+        for (const [key, btn] of Object.entries(buttons)) {
+          if (!btn) continue;
+          const active = key === mode;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+        if (mode === 'map') {
+          mapNeedsFit = true;
+        }
         render();
+      }
+
+      document.getElementById('tableViewBtn').addEventListener('click', () => setViewMode('table'));
+      document.getElementById('cardViewBtn').addEventListener('click', () => setViewMode('cards'));
+      document.getElementById('mapViewBtn').addEventListener('click', () => setViewMode('map'));
+
+      document.getElementById('mapColorSelect').addEventListener('change', (e) => {
+        state.mapColorBy = e.target.value;
+        renderMap(getFilteredOffers(), { skipFit: true });
       });
 
-      document.getElementById('cardViewBtn').addEventListener('click', () => {
-        state.viewMode = 'cards';
-        document.getElementById('cardViewBtn').classList.add('active');
-        document.getElementById('tableViewBtn').classList.remove('active');
-        render();
+      document.getElementById('mapFitBtn').addEventListener('click', () => {
+        fitMapToRoutes(lastMappedRoutes);
       });
+
+      document.getElementById('mapFocusClearBtn').addEventListener('click', () => {
+        state.selectedRouteKey = null;
+        state.selectedCity = null;
+        state.cityDirectionFilter = 'all';
+        renderMap(getFilteredOffers(), { skipFit: true });
+      });
+
+      // Sync segmented toggle state on initial load
+      setViewMode(state.viewMode);
 
       initData();
     })();
