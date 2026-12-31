@@ -1486,26 +1486,6 @@
           <span class="material-symbols-outlined" style="font-size: 18px;">travel_explore</span>
           All Matches <span class="tab-badge" id="countAll">0</span>
         </button>
-        <button class="m3-tab-item" data-profile="☀️ Southern Routes">
-          <span>☀️</span>
-          Southern <span class="tab-badge" id="countSouthern">0</span>
-        </button>
-        <button class="m3-tab-item" data-profile="🏠 Home Routes (Berlin)">
-          <span>🏠</span>
-          Berlin Home <span class="tab-badge" id="countBerlin">0</span>
-        </button>
-        <button class="m3-tab-item" data-profile="🌊 Western France Coast ↔ Germany">
-          <span>🌊</span>
-          Western France <span class="tab-badge" id="countFrance">0</span>
-        </button>
-        <button class="m3-tab-item" data-profile="❄️ Germany (near Berlin) ↔ Scandinavia">
-          <span>❄️</span>
-          Scandinavia <span class="tab-badge" id="countScand">0</span>
-        </button>
-        <button class="m3-tab-item" data-profile="🌍 Other Routes">
-          <span>🌍</span>
-          Other Routes <span class="tab-badge" id="countOther">0</span>
-        </button>
         <button class="m3-tab-item" data-profile="all_scraped">
           <span class="material-symbols-outlined" style="font-size: 18px;">public</span>
           All Raw Scraped <span class="tab-badge" id="countRaw">0</span>
@@ -2713,24 +2693,49 @@
         }
 
         document.getElementById('statTotalScraped').textContent = state.allOffers.length;
-        updateTabCounts();
+        renderProfileTabs();
         render();
       }
 
-      function updateTabCounts() {
+      function renderProfileTabs() {
         const rules = state.matchesByRule;
+        const tabBar = document.getElementById('tabBar');
+        const ruleNames = Object.keys(rules);
+
         let allMatchedIds = new Set();
-        for (const k in rules) {
+        for (const k of ruleNames) {
           (rules[k] || []).forEach(o => allMatchedIds.add(o.id));
         }
 
-        document.getElementById('countAll').textContent = allMatchedIds.size;
-        document.getElementById('countSouthern').textContent = (rules['☀️ Southern Routes'] || []).length;
-        document.getElementById('countBerlin').textContent = (rules['🏠 Home Routes (Berlin)'] || []).length;
-        document.getElementById('countFrance').textContent = (rules['🌊 Western France Coast ↔ Germany'] || []).length;
-        document.getElementById('countScand').textContent = (rules['❄️ Germany (near Berlin) ↔ Scandinavia'] || []).length;
-        document.getElementById('countOther').textContent = (rules['🌍 Other Routes'] || []).length;
-        document.getElementById('countRaw').textContent = state.allOffers.length;
+        if (
+          state.activeProfile !== 'all' &&
+          state.activeProfile !== 'all_scraped' &&
+          !Object.prototype.hasOwnProperty.call(rules, state.activeProfile)
+        ) {
+          state.activeProfile = 'all';
+        }
+
+        const ruleButtons = ruleNames.map(ruleName => {
+          const isActive = state.activeProfile === ruleName ? ' active' : '';
+          const count = (rules[ruleName] || []).length;
+          return `
+            <button class="m3-tab-item${isActive}" data-profile="${escapeHtml(ruleName)}">
+              ${escapeHtml(ruleName)} <span class="tab-badge">${count}</span>
+            </button>
+          `;
+        }).join('');
+
+        tabBar.innerHTML = `
+          <button class="m3-tab-item${state.activeProfile === 'all' ? ' active' : ''}" data-profile="all">
+            <span class="material-symbols-outlined" style="font-size: 18px;">travel_explore</span>
+            All Matches <span class="tab-badge" id="countAll">${allMatchedIds.size}</span>
+          </button>
+          ${ruleButtons}
+          <button class="m3-tab-item${state.activeProfile === 'all_scraped' ? ' active' : ''}" data-profile="all_scraped">
+            <span class="material-symbols-outlined" style="font-size: 18px;">public</span>
+            All Raw Scraped <span class="tab-badge" id="countRaw">${state.allOffers.length}</span>
+          </button>
+        `;
       }
 
       function getFilteredOffers() {
